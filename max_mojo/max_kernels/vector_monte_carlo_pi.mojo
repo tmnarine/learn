@@ -11,15 +11,11 @@ from max.gpu.sync import barrier
 from max.gpu.memory import AddressSpace
 from layout import TileTensor, row_major, stack_allocation
 
-comptime SIZE = 32768 * 2
-comptime BLOCK_SIZE = 256
-comptime OUTPUT_LAYOUT = row_major[1]()
-
 
 # Kernel
 
-def monte_carlo_pi_vector(
-    inside: TileTensor[DType.int32, type_of(OUTPUT_LAYOUT), MutAnyOrigin]
+def monte_carlo_pi_vector[SIZE: Int, BLOCK_SIZE: Int](
+    inside: TileTensor[DType.int32, type_of(row_major[1]()), MutAnyOrigin]
 ):
     var tid = thread_idx.x
     var generator = Random(seed=UInt64(42), subsequence=UInt64(tid))
@@ -32,7 +28,7 @@ def monte_carlo_pi_vector(
         var x = values[0]
         var y = values[1]
         var zz = x*x + y*y
-        var is_inside = zz.le(1.0)
+        var is_inside = zz <= 1.0
         if is_inside:
             local_sum += 1
         i += BLOCK_SIZE
@@ -62,12 +58,16 @@ def monte_carlo_pi_vector(
 # Main
 
 def main() raises:
-    comptime if not_power_of_2[BLOCK_SIZE]():
-        print("Error: BLOCK_SIZE must be a power of 2")
-        return
-
     comptime if not has_accelerator():
         print("No compatible GPU found")
+        return
+
+    comptime SIZE = 32768 * 1000
+    comptime BLOCK_SIZE = 256
+    comptime OUTPUT_LAYOUT = row_major[1]()
+
+    comptime if not_power_of_2[BLOCK_SIZE]():
+        print("Error: BLOCK_SIZE must be a power of 2")
         return
 
     var ctx = DeviceContext()
@@ -81,7 +81,7 @@ def main() raises:
     var inside = TileTensor(inside_device, OUTPUT_LAYOUT)
 
     # Run the kernel operation in one shot
-    ctx.enqueue_function[monte_carlo_pi_vector](
+    ctx.enqueue_function[monte_carlo_pi_vector[SIZE, BLOCK_SIZE]](
         inside,
         grid_dim=1,
         block_dim=BLOCK_SIZE,

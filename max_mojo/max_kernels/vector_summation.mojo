@@ -10,17 +10,12 @@ from max.gpu.sync import barrier
 from max.gpu.memory import AddressSpace
 from layout import TileTensor, row_major, stack_allocation
 
-comptime SIZE = 48
-comptime BLOCK_SIZE = 16
-comptime INPUT_LAYOUT = row_major[SIZE]()
-comptime OUTPUT_LAYOUT = row_major[1]()
-
 
 # Kernel
 
-def sum_vector(
-    values: TileTensor[DType.float32, type_of(INPUT_LAYOUT), ImmutAnyOrigin],
-    output: TileTensor[DType.float32, type_of(OUTPUT_LAYOUT), MutAnyOrigin]
+def sum_vector[SIZE: Int, BLOCK_SIZE: Int](
+    values: TileTensor[DType.float32, type_of(row_major[SIZE]()), ImmutAnyOrigin],
+    output: TileTensor[DType.float32, type_of(row_major[1]()), MutAnyOrigin]
 ):
     var tid = thread_idx.x
 
@@ -56,12 +51,17 @@ def sum_vector(
 # Main
 
 def main() raises:
-    comptime if not_power_of_2[BLOCK_SIZE]():
-        print("Error: BLOCK_SIZE must be a power of 2")
-        return
-
     comptime if not has_accelerator():
         print("No compatible GPU found")
+        return
+
+    comptime SIZE = 48
+    comptime BLOCK_SIZE = 16
+    comptime INPUT_LAYOUT = row_major[SIZE]()
+    comptime OUTPUT_LAYOUT = row_major[1]()
+
+    comptime if not_power_of_2[BLOCK_SIZE]():
+        print("Error: BLOCK_SIZE must be a power of 2")
         return
 
     var ctx = DeviceContext()
@@ -84,7 +84,7 @@ def main() raises:
     var output = TileTensor(output_device, OUTPUT_LAYOUT)
 
     # Run the kernel operation in one shot
-    ctx.enqueue_function[sum_vector](
+    ctx.enqueue_function[sum_vector[SIZE, BLOCK_SIZE]](
         input,
         output,
         grid_dim=1,

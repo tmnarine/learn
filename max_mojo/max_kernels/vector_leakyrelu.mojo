@@ -7,21 +7,15 @@ from max.gpu.host import DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from layout import TileTensor, row_major
 
-
-comptime SIZE = 128
-comptime BLOCK_SIZE = 16
-comptime INPUT_LAYOUT = row_major[SIZE]()
-comptime OUTPUT_LAYOUT = row_major[SIZE]()
-
 # Hyperparameter
 comptime ALPHA = 0.01
 
 
 # Kernel
 
-def leakyrelu_vector(
-    values: TileTensor[DType.float32, type_of(INPUT_LAYOUT), ImmutAnyOrigin],
-    output: TileTensor[DType.float32, type_of(OUTPUT_LAYOUT), MutAnyOrigin]
+def leakyrelu_vector[SIZE: Int](
+    values: TileTensor[DType.float32, type_of(row_major[SIZE]()), ImmutAnyOrigin],
+    output: TileTensor[DType.float32, type_of(row_major[SIZE]()), MutAnyOrigin]
 ):
     var tid = thread_idx.x
     var bid = block_idx.x
@@ -38,6 +32,11 @@ def main() raises:
     comptime if not has_accelerator():
         print("# No gpu found");
         return
+
+    comptime SIZE = 128
+    comptime BLOCK_SIZE = 16
+    comptime INPUT_LAYOUT = row_major[SIZE]()
+    comptime OUTPUT_LAYOUT = row_major[SIZE]()
 
     var ctx = DeviceContext()
     print("Found GPU:", ctx.name())
@@ -64,7 +63,7 @@ def main() raises:
     # Start timer
     var start_time_ns = perf_counter_ns()
 
-    ctx.enqueue_function[leakyrelu_vector](
+    ctx.enqueue_function[leakyrelu_vector[SIZE]](
         input,
         output,
         grid_dim=gd,
