@@ -7,13 +7,10 @@ from max.gpu.host import DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from layout import TileTensor, row_major
 
-# Hyperparameter
-comptime ALPHA = 0.01
-
 
 # Kernel
 
-def leakyrelu_vector[SIZE: Int](
+def leakyrelu_vector[SIZE: Int, ALPHA: Float32](
     values: TileTensor[DType.float32, type_of(row_major[SIZE]()), ImmutAnyOrigin],
     output: TileTensor[DType.float32, type_of(row_major[SIZE]()), MutAnyOrigin]
 ):
@@ -37,6 +34,9 @@ def main() raises:
     comptime BLOCK_SIZE = 16
     comptime INPUT_LAYOUT = row_major[SIZE]()
     comptime OUTPUT_LAYOUT = row_major[SIZE]()
+
+    # Hyperparameter
+    comptime ALPHA: Float32 = 0.01
 
     var ctx = DeviceContext()
     print("Found GPU:", ctx.name())
@@ -63,7 +63,7 @@ def main() raises:
     # Start timer
     var start_time_ns = perf_counter_ns()
 
-    ctx.enqueue_function[leakyrelu_vector[SIZE]](
+    ctx.enqueue_function[leakyrelu_vector[SIZE, ALPHA]](
         input,
         output,
         grid_dim=gd,
